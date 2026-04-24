@@ -1,0 +1,1006 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>🎹 Piano Jurásek</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+        body {
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            min-height: 100vh;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 50%, #f093fb 100%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 16px;
+            padding-bottom: 80px;
+            color: white;
+            transition: background 0.4s;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        body.rec-mode { background: linear-gradient(135deg, #ff512f 0%, #dd2476 50%, #ff0844 100%); }
+        body.loop-mode { background: linear-gradient(135deg, #11998e 0%, #38ef7d 60%, #a8e063 100%); }
+
+        h1 {
+            font-size: 1.8rem;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+            margin-bottom: 12px;
+            text-align: center;
+        }
+
+        .mode-switch {
+            display: flex;
+            gap: 6px;
+            margin-bottom: 16px;
+            background: rgba(0,0,0,0.3);
+            padding: 6px;
+            border-radius: 16px;
+            backdrop-filter: blur(10px);
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+        .mode-btn {
+            padding: 12px 18px;
+            border: none;
+            background: transparent;
+            color: rgba(255,255,255,0.75);
+            font-size: 0.95rem;
+            font-weight: 600;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-family: inherit;
+        }
+        .mode-btn.active {
+            background: white;
+            color: #333;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+        }
+        body.rec-mode .mode-btn.active { color: #c0392b; }
+        body.loop-mode .mode-btn.active { color: #047857; }
+
+        .piano-wrap {
+            width: 100%;
+            max-width: 900px;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+            padding: 8px 0;
+        }
+        .piano {
+            position: relative;
+            display: flex;
+            background: linear-gradient(180deg, #1a1a1a, #0a0a0a);
+            padding: 12px 10px 16px 10px;
+            border-radius: 14px;
+            box-shadow: 0 12px 40px rgba(0,0,0,0.5), inset 0 2px 8px rgba(255,255,255,0.05);
+            gap: 3px;
+            width: max-content;
+            margin: 0 auto;
+        }
+        .white-key {
+            flex: 0 0 42px;
+            height: 220px;
+            background: linear-gradient(180deg, #fefefe 0%, #e8e8e8 100%);
+            border: 1px solid #999;
+            border-radius: 0 0 8px 8px;
+            cursor: pointer;
+            position: relative;
+            transition: background 0.08s, transform 0.05s;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-end;
+            align-items: center;
+            padding-bottom: 14px;
+            font-family: inherit;
+            box-shadow: inset 0 -6px 10px rgba(0,0,0,0.08);
+        }
+        .white-key:active { background: linear-gradient(180deg, #d4e8ff 0%, #a8c8ec 100%); transform: translateY(2px); }
+        .white-key.has-sound { background: linear-gradient(180deg, #fefefe 0%, #b8f0b8 100%); }
+        .white-key.recording { background: linear-gradient(180deg, #fecaca 0%, #f87171 100%) !important; animation: recordPulse 0.8s infinite; }
+        .white-label { font-size: 0.75rem; color: #777; font-weight: 600; pointer-events: none; }
+        .white-key.has-sound .white-label { color: #166534; }
+
+        .kbd-label {
+            position: absolute;
+            top: 8px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #333;
+            color: white;
+            font-size: 0.7rem;
+            font-weight: 700;
+            padding: 2px 6px;
+            border-radius: 4px;
+            pointer-events: none;
+            font-family: monospace;
+        }
+        .black-key .kbd-label { background: #fff; color: #000; top: 6px; padding: 1px 4px; font-size: 0.65rem; }
+
+        .white-key.kbd-down { background: linear-gradient(180deg, #d4e8ff 0%, #a8c8ec 100%); transform: translateY(2px); }
+        .black-key.kbd-down { background: linear-gradient(180deg, #4a4a7a 0%, #2a2a5a 100%); transform: translateX(-50%) translateY(2px); }
+
+        .black-key {
+            position: absolute;
+            top: 12px;
+            width: 26px;
+            height: 135px;
+            background: linear-gradient(180deg, #2a2a2a 0%, #000 100%);
+            border: 1px solid #000;
+            border-radius: 0 0 5px 5px;
+            cursor: pointer;
+            z-index: 2;
+            transform: translateX(-50%);
+            transition: background 0.08s, transform 0.05s;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.5), inset 0 -4px 6px rgba(255,255,255,0.1);
+            font-family: inherit;
+        }
+        .black-key:active { background: linear-gradient(180deg, #4a4a7a 0%, #2a2a5a 100%); transform: translateX(-50%) translateY(2px); }
+        .black-key.has-sound { background: linear-gradient(180deg, #2a2a2a 0%, #166534 100%); }
+        .black-key.recording { background: linear-gradient(180deg, #991b1b 0%, #fecaca 100%) !important; animation: recordPulse 0.8s infinite; }
+
+        @keyframes recordPulse {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(255, 0, 0, 0.7); }
+            50% { box-shadow: 0 0 20px 10px rgba(255, 0, 0, 0); }
+        }
+
+        .mode-panel {
+            margin-top: 14px;
+            background: rgba(0,0,0,0.25);
+            padding: 14px 18px;
+            border-radius: 14px;
+            backdrop-filter: blur(8px);
+            width: 100%;
+            max-width: 500px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            align-items: center;
+        }
+        .mode-panel.hidden { display: none; }
+
+        .big-btn {
+            padding: 14px 24px;
+            border: none;
+            background: linear-gradient(135deg, #ef4444, #dc2626);
+            color: white;
+            font-size: 1.05rem;
+            font-weight: 600;
+            border-radius: 14px;
+            cursor: pointer;
+            font-family: inherit;
+            box-shadow: 0 4px 15px rgba(239, 68, 68, 0.4);
+            transition: transform 0.15s;
+        }
+        .big-btn:hover { transform: scale(1.04); }
+        .big-btn:active { transform: scale(0.96); }
+        .big-btn.green { background: linear-gradient(135deg, #10b981, #059669); box-shadow: 0 4px 15px rgba(16, 185, 129, 0.4); }
+        .big-btn.gray { background: linear-gradient(135deg, #6b7280, #4b5563); box-shadow: 0 4px 15px rgba(107, 114, 128, 0.4); }
+
+        .rec-time {
+            font-family: monospace;
+            font-size: 1.2rem;
+            font-weight: 700;
+            min-width: 70px;
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 8px;
+            background: rgba(0,0,0,0.3);
+        }
+        .rec-time.active { background: #dc2626; animation: recordPulse 0.8s infinite; }
+
+        .loop-list { width: 100%; display: flex; flex-direction: column; gap: 8px; }
+        .loop-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 14px;
+            background: rgba(255,255,255,0.15);
+            border-radius: 10px;
+        }
+        .loop-item .loop-name { flex: 1; font-weight: 600; }
+        .loop-item button { background: rgba(0,0,0,0.3); color: white; border: none; padding: 6px 10px; border-radius: 8px; cursor: pointer; font-family: inherit; font-size: 0.9rem; }
+        .loop-item.muted { opacity: 0.4; }
+        .loop-pulse {
+            width: 10px; height: 10px; border-radius: 50%; background: #10b981;
+            animation: loopPulse 6s linear infinite;
+        }
+        @keyframes loopPulse {
+            0%, 49% { background: #10b981; box-shadow: 0 0 8px #10b981; }
+            50%, 100% { background: #065f46; box-shadow: none; }
+        }
+        .loop-item.muted .loop-pulse { animation: none; background: #444; }
+
+        .status {
+            margin-top: 14px;
+            text-align: center;
+            font-size: 0.95rem;
+            min-height: 26px;
+            background: rgba(0,0,0,0.2);
+            padding: 10px 18px;
+            border-radius: 12px;
+            backdrop-filter: blur(6px);
+            max-width: 600px;
+        }
+
+        .controls {
+            margin-top: 14px;
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+        .ctrl-btn {
+            padding: 10px 16px;
+            border: none;
+            background: rgba(255,255,255,0.2);
+            color: white;
+            font-size: 0.9rem;
+            border-radius: 10px;
+            cursor: pointer;
+            font-family: inherit;
+            backdrop-filter: blur(6px);
+            transition: background 0.2s;
+        }
+        .ctrl-btn:hover { background: rgba(255,255,255,0.3); }
+        .ctrl-btn.danger { background: rgba(239, 68, 68, 0.5); }
+
+        .progress {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            height: 6px;
+            background: linear-gradient(90deg, #ef4444, #f59e0b);
+            width: 0%;
+            transition: width 0.08s linear;
+            z-index: 100;
+        }
+
+        .hint { font-size: 0.85rem; opacity: 0.9; margin-top: 10px; text-align: center; max-width: 500px; }
+
+        @media (max-width: 500px) {
+            h1 { font-size: 1.5rem; }
+            .white-key { flex: 0 0 36px; height: 180px; }
+            .black-key { width: 22px; height: 110px; }
+            .mode-btn { padding: 10px 14px; font-size: 0.85rem; }
+        }
+    </style>
+</head>
+<body>
+    <h1>🎹 Piano Jurásek</h1>
+
+    <div class="mode-switch">
+        <button class="mode-btn active" id="modePlay" onclick="setMode('play')">🎹 Hrát</button>
+        <button class="mode-btn" id="modeRecord" onclick="setMode('record')">🎤 Nahrát zvuky</button>
+        <button class="mode-btn" id="modeLoop" onclick="setMode('loop')">🔁 Smyčky</button>
+    </div>
+
+    <div class="piano-wrap">
+        <div class="piano" id="piano"></div>
+    </div>
+
+    <!-- Play mode: song recording -->
+    <div class="mode-panel" id="playPanel">
+        <button class="big-btn" id="songRecBtn" onclick="toggleSongRec()">🔴 Nahrát písničku</button>
+        <span class="rec-time" id="songRecTime">00:00</span>
+    </div>
+
+    <!-- Loop mode: add/manage loops -->
+    <div class="mode-panel hidden" id="loopPanel">
+        <button class="big-btn green" id="addLoopBtn" onclick="startLoopRec()">➕ Nahrát smyčku (6 s)</button>
+        <div class="loop-list" id="loopList"></div>
+    </div>
+
+    <div class="status" id="status">Klikni na klávesu. Pokud ještě nemá zvuk, uslyšíš piano tón.</div>
+
+    <div class="controls">
+        <button class="ctrl-btn" onclick="exportSounds()">💾 Export</button>
+        <button class="ctrl-btn" onclick="importSounds()">📂 Import</button>
+        <button class="ctrl-btn danger" onclick="clearAll()">🗑️ Smazat vše</button>
+    </div>
+
+    <p class="hint">💡 <b>Klávesnice (20 bílých + 19 černých):</b><br>
+    Spodní polovina — bílé: A S D F G H J K L ; · černé: W E R T Y U I O P<br>
+    Horní polovina — bílé: Z X C V B N M , . / · černé: 1 2 3 4 5 6 7 8 9 0<br>
+    <b>Nahrát zvuky</b>: stiskni klávesu, 2 s z mikrofonu (ticho se ořízne).<br>
+    <b>Hrát</b>: zapni 🔴 a hraní se nahraje jako písnička do Stažených.<br>
+    <b>Smyčky</b>: 6 s svého hraní se přehrává v nekonečné smyčce, víc smyček lze vrstvit.</p>
+
+    <div class="progress" id="progress"></div>
+    <input type="file" id="importFile" accept="application/json" style="display:none">
+
+    <script>
+        // ===========================================================
+        // KLAVIATURA: 20 bílých + 19 černých (černá v každé mezeře)
+        // ===========================================================
+        const WHITE_COUNT = 20;
+        const BLACK_COUNT = 19;
+        const BASE_FREQ = 65.41; // C2
+        const WHITE_KEYS = [];
+        const BLACK_KEYS = [];
+        const FREQS = {};
+        const KEY_LABEL = {};
+        // Pozice 0..38 (alternující: sudá = bílá, lichá = černá)
+        {
+            let wi = 0, bi = 0;
+            for (let i = 0; i < WHITE_COUNT + BLACK_COUNT; i++) {
+                const freq = BASE_FREQ * Math.pow(2, i / 12);
+                if (i % 2 === 0) {
+                    const name = 'w' + wi;
+                    WHITE_KEYS.push(name);
+                    FREQS[name] = freq;
+                    KEY_LABEL[name] = String(wi + 1);
+                    wi++;
+                } else {
+                    const name = 'b' + bi;
+                    BLACK_KEYS.push({ name, pos: wi - 1 });
+                    FREQS[name] = freq;
+                    KEY_LABEL[name] = '♭' + (bi + 1);
+                    bi++;
+                }
+            }
+        }
+        const keyLabel = k => KEY_LABEL[k] || k;
+
+        // Klávesnicová mapování - PC klávesnice → piano klávesa
+        const KEY_BINDINGS = {
+            // Spodní polovina: whites A-;, blacks W-P (mezi nimi)
+            'a':'w0','s':'w1','d':'w2','f':'w3','g':'w4',
+            'h':'w5','j':'w6','k':'w7','l':'w8',';':'w9',
+            'w':'b0','e':'b1','r':'b2','t':'b3','y':'b4',
+            'u':'b5','i':'b6','o':'b7','p':'b8',
+            // Horní polovina: whites Z-/, blacks 1-0 (včetně přechodové)
+            'z':'w10','x':'w11','c':'w12','v':'w13','b':'w14',
+            'n':'w15','m':'w16',',':'w17','.':'w18','/':'w19',
+            '1':'b9','2':'b10','3':'b11','4':'b12','5':'b13',
+            '6':'b14','7':'b15','8':'b16','9':'b17','0':'b18'
+        };
+        const KBD_LABEL = {};
+        for (const [k, v] of Object.entries(KEY_BINDINGS)) KBD_LABEL[v] = k.toUpperCase();
+
+        // ===========================================================
+        // INDEXEDDB
+        // ===========================================================
+        const DB_NAME = 'pianoJurasek';
+        const STORE = 'sounds';
+        let db;
+        function openDB() {
+            return new Promise((res, rej) => {
+                const r = indexedDB.open(DB_NAME, 1);
+                r.onupgradeneeded = () => r.result.createObjectStore(STORE);
+                r.onsuccess = () => res(r.result);
+                r.onerror = () => rej(r.error);
+            });
+        }
+        const dbPut = (k,v) => new Promise((res,rej)=>{ const tx=db.transaction(STORE,'readwrite'); tx.objectStore(STORE).put(v,k); tx.oncomplete=res; tx.onerror=()=>rej(tx.error); });
+        const dbGet = (k) => new Promise((res,rej)=>{ const tx=db.transaction(STORE,'readonly'); const r=tx.objectStore(STORE).get(k); r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); });
+        const dbDel = (k) => new Promise((res,rej)=>{ const tx=db.transaction(STORE,'readwrite'); tx.objectStore(STORE).delete(k); tx.oncomplete=res; tx.onerror=()=>rej(tx.error); });
+        const dbKeys = () => new Promise((res,rej)=>{ const tx=db.transaction(STORE,'readonly'); const r=tx.objectStore(STORE).getAllKeys(); r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); });
+        const dbClear = () => new Promise((res,rej)=>{ const tx=db.transaction(STORE,'readwrite'); tx.objectStore(STORE).clear(); tx.oncomplete=res; tx.onerror=()=>rej(tx.error); });
+
+        // ===========================================================
+        // AUDIO GRAF
+        // ===========================================================
+        // piano → masterGain → speakers + songRecTap
+        // piano → pianoOnlyTap (pro loop recording – smyčky nezachytí samy sebe)
+        // loops → masterGain (slyšitelné i v písničce, ale ne ve smyčkách)
+        let audioCtx = null;
+        let masterGain = null;
+        let pianoOnlyGain = null;      // jen piano
+        let songRecDest = null;        // captures masterGain
+        let loopRecDest = null;        // captures pianoOnlyGain
+
+        function initAudio() {
+            if (audioCtx) return;
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            masterGain = audioCtx.createGain();
+            masterGain.gain.value = 0.9;
+            masterGain.connect(audioCtx.destination);
+
+            pianoOnlyGain = audioCtx.createGain();
+            pianoOnlyGain.gain.value = 1.0;
+            // pianoOnlyGain NEcipojuje na destination — pouze na loop recorder dest
+            if (audioCtx.createMediaStreamDestination) {
+                songRecDest = audioCtx.createMediaStreamDestination();
+                masterGain.connect(songRecDest);
+                loopRecDest = audioCtx.createMediaStreamDestination();
+                pianoOnlyGain.connect(loopRecDest);
+            }
+        }
+        function resumeAudio() {
+            if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+        }
+
+        // ===========================================================
+        // PŘEHRÁVÁNÍ KLÁVESY
+        // ===========================================================
+        const decodedCache = {}; // key -> AudioBuffer
+        async function decodeKey(key) {
+            if (decodedCache[key]) return decodedCache[key];
+            const blob = await dbGet(key);
+            if (!blob) return null;
+            const buf = await blob.arrayBuffer();
+            try {
+                const audioBuf = await audioCtx.decodeAudioData(buf.slice(0));
+                decodedCache[key] = audioBuf;
+                return audioBuf;
+            } catch (e) {
+                console.warn('decode failed', e);
+                return null;
+            }
+        }
+
+        async function playKey(key) {
+            initAudio(); resumeAudio();
+            const buf = await decodeKey(key);
+            if (buf) {
+                const src = audioCtx.createBufferSource();
+                src.buffer = buf;
+                src.connect(masterGain);
+                src.connect(pianoOnlyGain);
+                src.start();
+                setStatus(`▶️ ${keyLabel(key)} — nahraný zvuk`);
+            } else {
+                playBeep(key);
+                setStatus(`🎵 ${keyLabel(key)} — piano tón (přepni na 🎤 Nahrát zvuky)`);
+            }
+        }
+
+        function playBeep(key) {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.value = FREQS[key] || 440;
+            osc.connect(gain);
+            gain.connect(masterGain);
+            gain.connect(pianoOnlyGain);
+            const now = audioCtx.currentTime;
+            gain.gain.setValueAtTime(0.35, now);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + 0.8);
+            osc.start(now); osc.stop(now + 0.8);
+        }
+
+        // ===========================================================
+        // NAHRÁVÁNÍ KLÁVESY (s ořezem ticha)
+        // ===========================================================
+        let activeRecorder = null;
+        let activeKey = null;
+        let recordTimer = null;
+        const MAX_SECONDS = 2;
+        const SILENCE_THRESHOLD = 0.01;  // RMS práh pro detekci ticha
+        const SILENCE_PAD_SEC = 0.02;    // malý pad před/za zvukem
+
+        async function startRecord(key) {
+            if (activeRecorder) { stopRecord(); return; }
+            initAudio(); resumeAudio();
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                const mime = MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' :
+                             MediaRecorder.isTypeSupported('audio/mp4') ? 'audio/mp4' : '';
+                const recorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+                const chunks = [];
+                recorder.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data); };
+                recorder.onstop = async () => {
+                    try {
+                        const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' });
+                        if (blob.size < 200) {
+                            setStatus('⚠️ Nahrávka je prázdná.');
+                            return;
+                        }
+                        // Dekóduj, ořež ticho, ulož jako WAV
+                        const arr = await blob.arrayBuffer();
+                        const audioBuf = await audioCtx.decodeAudioData(arr);
+                        const trimmed = trimSilence(audioBuf, SILENCE_THRESHOLD, SILENCE_PAD_SEC);
+                        if (trimmed.length < audioCtx.sampleRate * 0.05) {
+                            setStatus('⚠️ Byl zachycen jen ticho. Zkus to znovu, blíž k mikrofonu.');
+                            return;
+                        }
+                        const wavBlob = audioBufferToWav(trimmed);
+                        await dbPut(key, wavBlob);
+                        delete decodedCache[key];
+                        const origSec = audioBuf.duration.toFixed(2);
+                        const trimSec = trimmed.duration.toFixed(2);
+                        setStatus(`✅ ${keyLabel(key)}: orig ${origSec}s → po ořezu ${trimSec}s (${(wavBlob.size/1024).toFixed(1)} kB)`);
+                    } catch (err) {
+                        setStatus('❌ Chyba zpracování: ' + err.message);
+                    } finally {
+                        stream.getTracks().forEach(t => t.stop());
+                        activeRecorder = null;
+                        activeKey = null;
+                        clearTimeout(recordTimer);
+                        document.getElementById('progress').style.width = '0%';
+                        updateVisuals();
+                    }
+                };
+                recorder.start();
+                activeRecorder = recorder;
+                activeKey = key;
+                updateVisuals();
+                setStatus(`🔴 Nahrávám ${keyLabel(key)}... (${MAX_SECONDS} s)`);
+
+                const startTs = Date.now();
+                const tick = () => {
+                    if (!activeRecorder) return;
+                    const el = (Date.now() - startTs) / 1000;
+                    document.getElementById('progress').style.width = Math.min(100, el/MAX_SECONDS*100) + '%';
+                    if (el < MAX_SECONDS) requestAnimationFrame(tick);
+                };
+                requestAnimationFrame(tick);
+                recordTimer = setTimeout(() => { if (activeRecorder === recorder) recorder.stop(); }, MAX_SECONDS * 1000);
+            } catch (e) {
+                setStatus('❌ Nejde přístup k mikrofonu: ' + (e.message || e.name));
+            }
+        }
+
+        function stopRecord() {
+            if (activeRecorder && activeRecorder.state !== 'inactive') {
+                try { activeRecorder.stop(); } catch (e) {}
+            }
+        }
+
+        // ===========================================================
+        // OŘEZ TICHA
+        // ===========================================================
+        function trimSilence(audioBuf, threshold = 0.01, padSec = 0.02) {
+            const sr = audioBuf.sampleRate;
+            const nCh = audioBuf.numberOfChannels;
+            const len = audioBuf.length;
+            const windowSize = Math.floor(sr * 0.01); // 10ms okno pro RMS
+
+            // najdi první "hlasitý" vzorek napříč kanály
+            const isLoudAt = (offset) => {
+                let sumSq = 0;
+                const end = Math.min(len, offset + windowSize);
+                for (let c = 0; c < nCh; c++) {
+                    const data = audioBuf.getChannelData(c);
+                    for (let i = offset; i < end; i++) sumSq += data[i] * data[i];
+                }
+                const rms = Math.sqrt(sumSq / (windowSize * nCh));
+                return rms > threshold;
+            };
+
+            let start = 0;
+            for (let o = 0; o + windowSize < len; o += windowSize) {
+                if (isLoudAt(o)) { start = o; break; }
+            }
+            let end = len;
+            for (let o = len - windowSize; o >= 0; o -= windowSize) {
+                if (isLoudAt(o)) { end = o + windowSize; break; }
+            }
+            // Pad (trochu buffer kolem)
+            const pad = Math.floor(sr * padSec);
+            start = Math.max(0, start - pad);
+            end = Math.min(len, end + pad);
+            if (end <= start) return audioBuf;
+
+            const newLen = end - start;
+            const out = audioCtx.createBuffer(nCh, newLen, sr);
+            for (let c = 0; c < nCh; c++) {
+                const src = audioBuf.getChannelData(c);
+                const dst = out.getChannelData(c);
+                for (let i = 0; i < newLen; i++) dst[i] = src[start + i];
+            }
+            return out;
+        }
+
+        // ===========================================================
+        // AUDIOBUFFER → WAV
+        // ===========================================================
+        function audioBufferToWav(buf) {
+            const nCh = buf.numberOfChannels;
+            const sr = buf.sampleRate;
+            const samples = buf.length;
+            const bytesPerSample = 2;
+            const blockAlign = nCh * bytesPerSample;
+            const byteRate = sr * blockAlign;
+            const dataSize = samples * blockAlign;
+            const headerSize = 44;
+            const ab = new ArrayBuffer(headerSize + dataSize);
+            const view = new DataView(ab);
+            // RIFF header
+            writeStr(view, 0, 'RIFF');
+            view.setUint32(4, 36 + dataSize, true);
+            writeStr(view, 8, 'WAVE');
+            writeStr(view, 12, 'fmt ');
+            view.setUint32(16, 16, true);          // chunk size
+            view.setUint16(20, 1, true);           // PCM
+            view.setUint16(22, nCh, true);
+            view.setUint32(24, sr, true);
+            view.setUint32(28, byteRate, true);
+            view.setUint16(32, blockAlign, true);
+            view.setUint16(34, 16, true);          // bits per sample
+            writeStr(view, 36, 'data');
+            view.setUint32(40, dataSize, true);
+            // Interleaved PCM
+            let offset = 44;
+            const channels = [];
+            for (let c = 0; c < nCh; c++) channels.push(buf.getChannelData(c));
+            for (let i = 0; i < samples; i++) {
+                for (let c = 0; c < nCh; c++) {
+                    let s = Math.max(-1, Math.min(1, channels[c][i]));
+                    view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+                    offset += 2;
+                }
+            }
+            return new Blob([ab], { type: 'audio/wav' });
+        }
+        function writeStr(view, off, str) {
+            for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i));
+        }
+
+        // ===========================================================
+        // MODE SWITCH
+        // ===========================================================
+        let mode = 'play';
+        function setMode(m) {
+            if (activeRecorder) stopRecord();
+            mode = m;
+            document.body.classList.toggle('rec-mode', m === 'record');
+            document.body.classList.toggle('loop-mode', m === 'loop');
+            document.getElementById('modePlay').classList.toggle('active', m === 'play');
+            document.getElementById('modeRecord').classList.toggle('active', m === 'record');
+            document.getElementById('modeLoop').classList.toggle('active', m === 'loop');
+            document.getElementById('playPanel').classList.toggle('hidden', m !== 'play');
+            document.getElementById('loopPanel').classList.toggle('hidden', m !== 'loop');
+
+            if (m === 'play') setStatus('Režim HRÁT — ťukni na klávesu. Můžeš zapnout nahrávání písničky.');
+            else if (m === 'record') setStatus('Režim NAHRÁT — ťukni na klávesu, z mikrofonu se nahraje 2 s (ticho se ořízne).');
+            else setStatus('Režim SMYČKY — nahraj 6s úsek svého hraní, bude se přehrávat v nekonečné smyčce.');
+        }
+
+        // ===========================================================
+        // KEY HANDLER
+        // ===========================================================
+        async function onKey(key) {
+            initAudio(); resumeAudio();
+            if (mode === 'record') {
+                if (activeKey === key && activeRecorder) stopRecord();
+                else if (activeRecorder) { stopRecord(); setTimeout(() => startRecord(key), 150); }
+                else startRecord(key);
+            } else {
+                playKey(key);
+            }
+        }
+
+        // ===========================================================
+        // PIANO BUILD
+        // ===========================================================
+        function buildPiano() {
+            const piano = document.getElementById('piano');
+            WHITE_KEYS.forEach((key) => {
+                const btn = document.createElement('button');
+                btn.className = 'white-key';
+                btn.dataset.key = key;
+                const kb = KBD_LABEL[key] || '';
+                btn.innerHTML = `${kb ? `<span class="kbd-label">${kb}</span>` : ''}<span class="white-label">${keyLabel(key)}</span>`;
+                btn.addEventListener('pointerdown', e => { e.preventDefault(); onKey(key); });
+                piano.appendChild(btn);
+            });
+            BLACK_KEYS.forEach(bk => {
+                const btn = document.createElement('button');
+                btn.className = 'black-key';
+                btn.dataset.key = bk.name;
+                btn.dataset.pos = bk.pos;
+                const kb = KBD_LABEL[bk.name] || '';
+                if (kb) btn.innerHTML = `<span class="kbd-label">${kb}</span>`;
+                btn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); onKey(bk.name); });
+                piano.appendChild(btn);
+            });
+            positionBlackKeys();
+        }
+        function positionBlackKeys() {
+            const piano = document.getElementById('piano');
+            const pianoRect = piano.getBoundingClientRect();
+            const whites = piano.querySelectorAll('.white-key');
+            piano.querySelectorAll('.black-key').forEach(bk => {
+                const pos = parseInt(bk.dataset.pos);
+                const w1 = whites[pos], w2 = whites[pos+1];
+                if (!w1 || !w2) return;
+                const r1 = w1.getBoundingClientRect();
+                const r2 = w2.getBoundingClientRect();
+                bk.style.left = (((r1.right + r2.left) / 2) - pianoRect.left) + 'px';
+            });
+        }
+        async function updateVisuals() {
+            const keys = await dbKeys();
+            document.querySelectorAll('[data-key]').forEach(el => {
+                const k = el.dataset.key;
+                el.classList.toggle('has-sound', keys.includes(k));
+                el.classList.toggle('recording', activeKey === k);
+            });
+        }
+
+        // ===========================================================
+        // NAHRÁVÁNÍ PÍSNIČKY
+        // ===========================================================
+        let songRecorder = null;
+        let songRecStart = 0;
+        let songRecTimer = null;
+
+        function toggleSongRec() {
+            initAudio(); resumeAudio();
+            if (songRecorder) stopSongRec();
+            else startSongRec();
+        }
+
+        function startSongRec() {
+            if (!songRecDest) { setStatus('❌ MediaStreamDestination není podporované v tomto prohlížeči.'); return; }
+            const stream = songRecDest.stream;
+            const mime = MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? 'audio/webm;codecs=opus' :
+                         MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' :
+                         MediaRecorder.isTypeSupported('audio/mp4') ? 'audio/mp4' : '';
+            songRecorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+            const chunks = [];
+            songRecorder.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data); };
+            songRecorder.onstop = () => {
+                const blob = new Blob(chunks, { type: songRecorder.mimeType || 'audio/webm' });
+                const ext = blob.type.includes('mp4') ? 'm4a' : 'webm';
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `pisnicka-${new Date().toISOString().replace(/[:.]/g,'-').slice(0,19)}.${ext}`;
+                a.click();
+                setTimeout(() => URL.revokeObjectURL(url), 2000);
+                setStatus(`💾 Písnička uložena (${(blob.size/1024).toFixed(1)} kB).`);
+            };
+            songRecorder.start();
+            songRecStart = Date.now();
+            document.getElementById('songRecBtn').textContent = '⏹ Zastavit a uložit';
+            document.getElementById('songRecBtn').classList.remove('green');
+            document.getElementById('songRecTime').classList.add('active');
+            songRecTimer = setInterval(() => {
+                const s = Math.floor((Date.now() - songRecStart)/1000);
+                const mm = String(Math.floor(s/60)).padStart(2,'0');
+                const ss = String(s%60).padStart(2,'0');
+                document.getElementById('songRecTime').textContent = `${mm}:${ss}`;
+            }, 200);
+            setStatus('🔴 Nahrávám písničku… hraj na piano!');
+        }
+
+        function stopSongRec() {
+            if (songRecorder && songRecorder.state !== 'inactive') songRecorder.stop();
+            songRecorder = null;
+            clearInterval(songRecTimer);
+            document.getElementById('songRecBtn').textContent = '🔴 Nahrát písničku';
+            document.getElementById('songRecTime').classList.remove('active');
+            document.getElementById('songRecTime').textContent = '00:00';
+        }
+
+        // ===========================================================
+        // SMYČKY (LOOP STATION)
+        // ===========================================================
+        const LOOP_SECONDS = 6;
+        const loops = []; // { id, buf, src, gain, muted, name }
+        let nextLoopId = 1;
+        let loopRecorderActive = false;
+
+        async function startLoopRec() {
+            initAudio(); resumeAudio();
+            if (loopRecorderActive) return;
+            if (!loopRecDest) { setStatus('❌ Smyčky nepodporované v tomto prohlížeči.'); return; }
+
+            loopRecorderActive = true;
+            const btn = document.getElementById('addLoopBtn');
+            btn.disabled = true;
+
+            // 3-2-1 countdown
+            for (let i = 3; i > 0; i--) {
+                btn.textContent = `🕐 Začínám za ${i}...`;
+                setStatus(`Za ${i}… připrav se hrát.`);
+                await sleep(1000);
+            }
+            btn.textContent = `🔴 Nahrávám smyčku (${LOOP_SECONDS} s)`;
+            setStatus(`🔴 Nahrávám smyčku ${LOOP_SECONDS} s — hraj!`);
+
+            const stream = loopRecDest.stream;
+            const mime = MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' :
+                         MediaRecorder.isTypeSupported('audio/mp4') ? 'audio/mp4' : '';
+            const rec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+            const chunks = [];
+            rec.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data); };
+            rec.onstop = async () => {
+                try {
+                    const blob = new Blob(chunks, { type: rec.mimeType || 'audio/webm' });
+                    const arr = await blob.arrayBuffer();
+                    const audioBuf = await audioCtx.decodeAudioData(arr);
+                    // Ořízni/rozšíři přesně na LOOP_SECONDS
+                    const outBuf = audioCtx.createBuffer(
+                        audioBuf.numberOfChannels,
+                        Math.floor(LOOP_SECONDS * audioBuf.sampleRate),
+                        audioBuf.sampleRate
+                    );
+                    for (let c = 0; c < audioBuf.numberOfChannels; c++) {
+                        const src = audioBuf.getChannelData(c);
+                        const dst = outBuf.getChannelData(c);
+                        const copyLen = Math.min(src.length, dst.length);
+                        for (let i = 0; i < copyLen; i++) dst[i] = src[i];
+                    }
+                    addLoop(outBuf);
+                } catch (err) {
+                    setStatus('❌ Chyba smyčky: ' + err.message);
+                } finally {
+                    loopRecorderActive = false;
+                    btn.disabled = false;
+                    btn.textContent = '➕ Nahrát smyčku (6 s)';
+                    document.getElementById('progress').style.width = '0%';
+                }
+            };
+
+            rec.start();
+            const startTs = Date.now();
+            const tick = () => {
+                if (!loopRecorderActive) return;
+                const el = (Date.now() - startTs) / 1000;
+                document.getElementById('progress').style.width = Math.min(100, el/LOOP_SECONDS*100) + '%';
+                if (el < LOOP_SECONDS) requestAnimationFrame(tick);
+            };
+            requestAnimationFrame(tick);
+            setTimeout(() => { if (rec.state !== 'inactive') rec.stop(); }, LOOP_SECONDS * 1000);
+        }
+
+        function addLoop(buf) {
+            const id = nextLoopId++;
+            const gain = audioCtx.createGain();
+            gain.gain.value = 0.9;
+            gain.connect(masterGain);
+
+            const src = audioCtx.createBufferSource();
+            src.buffer = buf;
+            src.loop = true;
+            src.connect(gain);
+            src.start();
+
+            const obj = { id, buf, src, gain, muted: false, name: `Smyčka ${id}` };
+            loops.push(obj);
+            renderLoops();
+            setStatus(`🔁 Smyčka ${id} hraje.`);
+        }
+
+        function toggleLoopMute(id) {
+            const l = loops.find(x => x.id === id);
+            if (!l) return;
+            l.muted = !l.muted;
+            l.gain.gain.value = l.muted ? 0 : 0.9;
+            renderLoops();
+        }
+
+        function deleteLoop(id) {
+            const idx = loops.findIndex(x => x.id === id);
+            if (idx < 0) return;
+            const l = loops[idx];
+            try { l.src.stop(); l.src.disconnect(); l.gain.disconnect(); } catch (e) {}
+            loops.splice(idx, 1);
+            renderLoops();
+        }
+
+        function renderLoops() {
+            const list = document.getElementById('loopList');
+            if (loops.length === 0) {
+                list.innerHTML = '<div style="opacity:0.7; text-align:center; padding:10px;">Žádné smyčky. Přidej první ↑</div>';
+                return;
+            }
+            list.innerHTML = '';
+            loops.forEach(l => {
+                const row = document.createElement('div');
+                row.className = 'loop-item' + (l.muted ? ' muted' : '');
+                row.innerHTML = `
+                    <div class="loop-pulse"></div>
+                    <div class="loop-name">${l.name}</div>
+                    <button onclick="toggleLoopMute(${l.id})">${l.muted ? '🔈 Odmlčet' : '🔇 Ztlumit'}</button>
+                    <button onclick="deleteLoop(${l.id})">🗑️</button>
+                `;
+                list.appendChild(row);
+            });
+        }
+
+        function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+        // ===========================================================
+        // STATUS
+        // ===========================================================
+        function setStatus(msg) { document.getElementById('status').textContent = msg; }
+
+        // ===========================================================
+        // EXPORT / IMPORT / CLEAR
+        // ===========================================================
+        async function clearAll() {
+            if (!confirm('Opravdu smazat všechny nahrané zvuky?')) return;
+            await dbClear();
+            for (const k of Object.keys(decodedCache)) delete decodedCache[k];
+            updateVisuals();
+            setStatus('🗑️ Všechny zvuky smazány.');
+        }
+        async function exportSounds() {
+            const keys = await dbKeys();
+            if (keys.length === 0) { setStatus('⚠️ Žádné zvuky k exportu.'); return; }
+            const out = { version: 1, sounds: {} };
+            for (const k of keys) {
+                const blob = await dbGet(k);
+                const buf = await blob.arrayBuffer();
+                const b64 = btoa(String.fromCharCode(...new Uint8Array(buf)));
+                out.sounds[k] = { type: blob.type, data: b64 };
+            }
+            const blob = new Blob([JSON.stringify(out)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `piano-jurasek-${new Date().toISOString().slice(0,10)}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            setStatus(`💾 Exportováno ${keys.length} zvuků.`);
+        }
+        function importSounds() { document.getElementById('importFile').click(); }
+        document.getElementById('importFile').addEventListener('change', async e => {
+            const file = e.target.files[0];
+            if (!file) return;
+            try {
+                const data = JSON.parse(await file.text());
+                if (!data.sounds) throw new Error('Neplatný formát.');
+                let n = 0;
+                for (const [k, v] of Object.entries(data.sounds)) {
+                    const bin = atob(v.data);
+                    const arr = new Uint8Array(bin.length);
+                    for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+                    await dbPut(k, new Blob([arr], { type: v.type }));
+                    delete decodedCache[k];
+                    n++;
+                }
+                updateVisuals();
+                setStatus(`📂 Importováno ${n} zvuků.`);
+            } catch (err) {
+                setStatus('❌ Chyba importu: ' + err.message);
+            }
+            e.target.value = '';
+        });
+
+        // ===========================================================
+        // INIT
+        // ===========================================================
+        (async () => {
+            try {
+                db = await openDB();
+                buildPiano();
+                updateVisuals();
+                renderLoops();
+                window.addEventListener('resize', positionBlackKeys);
+                window.addEventListener('orientationchange', () => setTimeout(positionBlackKeys, 300));
+                // Unlock audio on first interaction anywhere
+                const unlock = () => { initAudio(); resumeAudio(); document.removeEventListener('pointerdown', unlock); document.removeEventListener('keydown', unlock); };
+                document.addEventListener('pointerdown', unlock);
+                document.addEventListener('keydown', unlock);
+
+                // Klávesnicové ovládání
+                const pressedKbd = new Set();
+                document.addEventListener('keydown', e => {
+                    // Ignoruj při psaní do inputů
+                    if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+                    if (e.repeat) return;
+                    if (e.ctrlKey || e.metaKey || e.altKey) return;
+                    const k = e.key.toLowerCase();
+                    const pianoKey = KEY_BINDINGS[k];
+                    if (pianoKey && !pressedKbd.has(pianoKey)) {
+                        pressedKbd.add(pianoKey);
+                        e.preventDefault();
+                        const el = document.querySelector(`[data-key="${pianoKey}"]`);
+                        if (el) el.classList.add('kbd-down');
+                        onKey(pianoKey);
+                    }
+                });
+                document.addEventListener('keyup', e => {
+                    const k = e.key.toLowerCase();
+                    const pianoKey = KEY_BINDINGS[k];
+                    if (pianoKey) {
+                        pressedKbd.delete(pianoKey);
+                        const el = document.querySelector(`[data-key="${pianoKey}"]`);
+                        if (el) el.classList.remove('kbd-down');
+                    }
+                });
+            } catch (e) {
+                setStatus('❌ Nemohu otevřít úložiště: ' + e.message);
+            }
+        })();
+    </script>
+</body>
+</html>
